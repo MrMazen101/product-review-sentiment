@@ -1,108 +1,69 @@
-# 🎭 Product Review Sentiment Analysis Suite
+# Product Review Sentiment
 
-An end-to-end NLP project that classifies reviews as **Positive** or **Negative**. This project covers everything from classical Machine Learning to state-of-the-art Deep Learning (Transformers).
+![tests](https://github.com/MrMazen101/product-review-sentiment/actions/workflows/tests.yml/badge.svg)
 
----
+Tells whether an English review is positive or negative, and shows the words behind the answer. It has a Streamlit
+app and an API.
 
-## 🚀 Overview
+![Rating four reviews and seeing which words decided each answer](docs/demo.gif)
 
-This suite provides a full pipeline for Sentiment Analysis, including:
+## Results
 
-- **Data Preprocessing:** Cleaning HTML tags, URLs, Emojis, and performing Lemmatization using `spaCy`.
-- **Baseline Models:** Comparison between Logistic Regression, Naive Bayes, and SVM.
-- **Advanced Experiments:** Word Embeddings (Word2Vec) and Contextual Embeddings (BERT).
-- **Deployment:** A web app using `Streamlit` and an API using `FastAPI`.
-
----
-
-## 📁 Project Architecture
-
-```text
-product-review-sentiment/
-│
-├── data/
-│   ├── raw/                # Original IMDB Dataset.csv
-│   └── processed/          # Preprocessed clean_reviews.csv
-│
-├── src/
-│   ├── config.py           # Paths and global configurations
-│   ├── preprocessing.py    # Text cleaning logic (spaCy & Emoji handling)
-│   ├── features.py         # TF-IDF Vectorization logic
-│   ├── train.py            # Model training scripts
-│   └── evaluate.py         # Evaluation metrics and visualizations
-│
-├── models/                 # Saved serialized models (.pkl)
-├── api/                    # FastAPI source code
-├── streamlit_app.py        # Streamlit Web Application
-├── main.py                 # Main execution pipeline
-└── requirements.txt        # Python dependencies
-```
-
----
-
-## 🛠️ Installation & Setup
-
-Clone the project and install dependencies:
-
-```bash
-pip install -r requirements.txt
-python -m spacy download en_core_web_sm
-```
-
-**Run the Training Pipeline:**
-
-Download the [IMDB 50K reviews dataset](https://www.kaggle.com/datasets/lakshmi25npathi/imdb-dataset-of-50k-movie-reviews), place `IMDB Dataset.csv` in `data/raw/`, and run:
-
-```bash
-python main.py
-```
-
-**Launch the Web Dashboard (Streamlit):**
-
-```bash
-streamlit run streamlit_app.py
-```
-
-**Run the API (FastAPI):**
-
-```bash
-uvicorn api.app:app --reload
-```
-
----
-
-## 📊 Performance Report
-
-Trained on the IMDB 50K reviews dataset with an 80/20 split. Scores are on the held-out 20%:
+Trained on 50,000 IMDB film reviews, and tested on the 20% held out:
 
 | Model | Accuracy | F1-Score | ROC-AUC |
 |---|---|---|---|
-| Logistic Regression | 88.80% | 88.99% | 95.74% |
+| **Logistic Regression** | **88.80%** | **88.99%** | **95.74%** |
 | SVM (LinearSVC) | 88.40% | 88.50% | 95.42% |
 | Naive Bayes | 85.47% | 85.78% | 93.10% |
 
-> **Note:** The Streamlit app uses a pre-trained DistilBERT model. The API uses the best model from this table.
+## Run it
 
----
+```bash
+pip install -r requirements.txt
+streamlit run streamlit_app.py       # the app
+uvicorn api.app:app --reload         # the API, docs at http://localhost:8000/docs
+```
 
-## 🧠 Key Features
+The trained logistic regression is included. The app can also use DistilBERT. For that, run
+`pip install -r requirements-train.txt`. The model (about 270 MB) downloads the first time.
 
-- **Context-Aware Cleaning:** Negations (like "not", "never") are preserved to maintain sentiment accuracy.
-- **Emoji Support:** Emojis are converted into text tokens to leverage emotional cues.
-- **Scalability:** Modular code structure allows for easy swapping of models and feature extractors.
-- **Interactive UI:** Users can test their own reviews through a modern, responsive interface.
+## How it works
 
----
+```mermaid
+graph LR
+    A[Review] --> B[Clean and lemmatise with spaCy]
+    B --> C[TF-IDF word weights]
+    C --> D[Logistic regression]
+    D --> E[Positive or negative]
+    D --> F[Words that decided it]
+```
 
-## 🧪 Tech Stack
+Cleaning keeps words such as "not" and "never", and turns emojis into words.
 
-| Category | Tools |
+## Limits
+
+- The model mostly weighs words one by one, so it can miss their meaning together. It rates "Not bad at all, I would
+  buy it again" as negative.
+- It learned from film reviews, so it knows less about product words.
+
+## Train it again
+
+Install `requirements-train.txt`, save the
+[IMDB reviews](https://www.kaggle.com/datasets/lakshmi25npathi/imdb-dataset-of-50k-movie-reviews) as
+`data/raw/IMDB Dataset.csv`, and run `python main.py`.
+
+| File | Purpose |
 |---|---|
-| NLP | spaCy, Transformers (Hugging Face) |
-| ML Core | Scikit-learn, Pandas, NumPy |
-| Visualization | Matplotlib, Seaborn, WordCloud |
-| Deployment | FastAPI, Streamlit, Uvicorn |
+| `src/preprocessing.py` | Cleans the text |
+| `src/features.py` | TF-IDF word weights |
+| `src/train.py`, `src/evaluate.py` | Train and compare the three models |
+| `src/predictor.py` | Rates one review and explains it |
+| `run_word2vec.py`, `demo_bert.py` | Experiments with Word2Vec and BERT |
 
----
+## Tests
 
-*Developed with ❤️ as a comprehensive NLP Portfolio Project.*
+```bash
+pip install pytest
+pytest
+```

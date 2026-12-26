@@ -1,0 +1,8 @@
+# Training, the experiments and DistilBERT
+-r requirements.txt
+matplotlib
+seaborn
+wordcloud
+gensim
+transformers
+torch

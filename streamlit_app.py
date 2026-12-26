@@ -1,47 +1,64 @@
+import altair as alt
+import pandas as pd
 import streamlit as st
-from transformers import pipeline
-import os
 
-# 1. Streamlit page configuration
-st.set_page_config(page_title="BERT Sentiment Pro", page_icon="🤖", layout="centered")
+from src.predictor import SentimentPredictor
 
-# 2. Utility function to load the BERT model (with caching to speed up subsequent loads)
-# Using Streamlit's caching to avoid reloading the model on every interaction
-@st.cache_resource
+FAST, BERT = "Word counts (fast)", "DistilBERT"
+EXAMPLES = {
+    "Happy customer": "I was skeptical, but now I love it! The battery lasts for days.",
+    "Angry customer": "Terrible. It broke after two days and support never answered.",
+    "Mixed review": "The plot was boring and the acting was awful, but the music was great.",
+}
+
+st.set_page_config(page_title="Review Sentiment", page_icon="🎭")
+st.title("🎭 Review Sentiment")
+st.write("Paste an English review to find out if it is positive or negative.")
+
+
+@st.cache_resource(show_spinner="Loading the model...")
+def load_fast_model():
+    return SentimentPredictor()
+
+
+@st.cache_resource(show_spinner="Loading DistilBERT. The first time downloads about 270 MB...")
 def load_bert_model():
-    st.info("Loading BERT model... please wait (First time may take a minute)")
-    # Load the pre-trained BERT model for sentiment analysis
+    from transformers import pipeline
+
     return pipeline("sentiment-analysis", model="distilbert-base-uncased-finetuned-sst-2-english")
 
-analyzer = load_bert_model()
 
-# 3.user interface
-st.title("🤖 BERT Sentiment Analyzer")
-st.markdown("""
-Welcome to the BERT Sentiment Analyzer! This app uses a powerful pre-trained BERT model to analyze the sentiment of your reviews. Just type in your review and see if it's positive or negative, along with the confidence score!
-""")
+choice = st.radio("Model", [FAST, BERT], horizontal=True)
+example = st.selectbox("Start from an example", EXAMPLES)
+review = st.text_area("Review", EXAMPLES[example], height=110)
 
-user_input = st.text_area("Enter your review:", placeholder="Type something like: 'I was skeptical, but now I love it!'")
+if not review.strip():
+    st.info("Write a review first.")
+    st.stop()
 
-if st.button("Analyze with BERT 🚀", type="primary"):
-    if user_input.strip():
-        with st.spinner("BERT is thinking..."):
-            # analyze the input text using BERT
-            result = analyzer(user_input)[0]
-            
-            label = result['label']
-            score = result['score']
-            
-            st.markdown("---")
-            
-            # Show the result with confidence score
-            if label == "POSITIVE":
-                st.success(f"### Result: Positive 😊 (Confidence: {score*100:.2f}%)")
-                st.balloons()
-            else:
-                st.error(f"### Result: Negative 😞 (Confidence: {score*100:.2f}%)")
-            
-            # Explain to the user why BERT is more accurate
-            st.info("💡 **Why is this accurate?** BERT reads the whole sentence at once to understand context, unlike traditional models.")
-    else:
-        st.warning("Please enter some text first.")
+effect = {}
+if choice == FAST:
+    chance, effect = load_fast_model().predict(review)
+    if not effect:
+        st.info("The model does not know any of these words. Try a longer review.")
+        st.stop()
+else:
+    try:
+        result = load_bert_model()(review, truncation=True)[0]
+    except ImportError:
+        st.error("DistilBERT needs more packages: `pip install -r requirements-train.txt`")
+        st.stop()
+    chance = result["score"] if result["label"] == "POSITIVE" else 1 - result["score"]
+
+cells = st.columns(2)
+cells[0].metric("Sentiment", "Positive 😊" if chance >= 0.5 else "Negative 😞")
+cells[1].metric("Confidence", f"{max(chance, 1 - chance):.0%}")
+
+if effect:
+    st.subheader("Words that decided it")
+    words = pd.DataFrame({"Word": list(effect)[:8], "Effect": list(effect.values())[:8]})
+    st.altair_chart(alt.Chart(words).mark_bar().encode(
+        x=alt.X("Effect:Q", title="Negative  ←  effect  →  Positive"),
+        y=alt.Y("Word:N", sort="-x", title=None),
+        color=alt.condition("datum.Effect > 0", alt.value("#16a34a"), alt.value("#dc2626")),
+    ), use_container_width=True)
